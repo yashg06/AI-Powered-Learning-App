@@ -1,12 +1,18 @@
 import Document from '../models/Document.js'
 import Flashcard from '../models/Flashcard.js'
 import Quiz from '../models/Quiz.js'
-import { extractTextFromPDF } from '../utils/pdfParser.js'
+
+// OLD PDF-ONLY IMPORT — kept for reference
+// import { extractTextFromPDF } from '../utils/pdfParser.js'
+
+// NEW IMPORT — supports PDF and DOCX
+import { extractTextFromDocument } from '../utils/pdfParser.js'
+
 import { chunkText } from '../utils/textChunker.js'
 import fs from 'fs/promises'
 import mongoose from 'mongoose'
 
-// @desc Upload PDF document
+// @desc Upload PDF/DOCX document
 // @route POST /api/documents/upload
 // @access Private
 
@@ -15,7 +21,13 @@ export const uploadDocument = async (req, res, next) => {
         if (!req.file) {
             return res.status(400).json({
                 success: false,
-                error: 'Please upload a PDF file',
+
+                // OLD MESSAGE — kept for reference
+                // error: 'Please upload a PDF file',
+
+                // NEW MESSAGE
+                error: 'Please upload a PDF or DOCX file',
+
                 statusCode: 400,
             });
         }
@@ -25,12 +37,12 @@ export const uploadDocument = async (req, res, next) => {
         if (!title) {
             // Delete uploaded file if no title provided
             await fs.unlink(req.file.path);
+
             return res.status(400).json({
                 success: false,
                 error: 'Please provide a title for the document',
                 statusCode: 400,
             });
-
         }
 
         // Construct the URL for the uploaded file
@@ -40,59 +52,72 @@ export const uploadDocument = async (req, res, next) => {
         // const fileURL = `${baseURL}/uploads/documents/${req.file.filename}`;
 
         // NEW FILE URL CONFIGURATION
-        const baseURL = process.env.BACKEND_URL || `http://localhost:${process.env.PORT || 8000}`;
+        const baseURL =
+            process.env.BACKEND_URL ||
+            `http://localhost:${process.env.PORT || 8000}`;
+
         const fileURL = `${baseURL}/uploads/documents/${req.file.filename}`;
 
-        // Create document record 
+        // Create document record
 
         const document = await Document.create({
             userId: req.user._id,
             title,
             fileName: req.file.originalname,
-            filePath: fileURL, // Store the URL instead of the local path
+            filePath: fileURL,
             fileSize: req.file.size,
             status: 'processing'
-
         });
 
-        // Process PDF in background (in production , use a queue like bull)
+        // ---------------------------------------------------------
+        // OLD PDF-ONLY PROCESSING — kept for reference
+        // ---------------------------------------------------------
+        /*
         processPDF(document._id, req.file.path).catch(err => {
             console.error('Error processing PDF:', err);
+        });
+        */
 
+        // ---------------------------------------------------------
+        // NEW DOCUMENT PROCESSING — supports PDF and DOCX
+        // ---------------------------------------------------------
+        processDocument(document._id, req.file.path).catch(err => {
+            console.error('Error processing document:', err);
         });
 
         res.status(201).json({
             success: true,
             data: document,
-            message: 'Document uploaded successfully , Processing in progress'
+            message: 'Document uploaded successfully, Processing in progress'
         });
 
-
     } catch (error) {
-        // clean up file on error 
+
+        // Clean up file on error
 
         if (req.file) {
-            await fs.unlink(req.file.path).catch(() => { });
-
+            await fs.unlink(req.file.path).catch(() => {});
         }
+
         next(error);
     }
 };
 
-// Helper function to process PDF
 
+// ================================================================
+// OLD PDF-ONLY PROCESSING FUNCTION — kept for reference
+// ================================================================
+
+/*
 const processPDF = async (documentId, filePath) => {
     try {
+
         // const result = await extractTextFromPDF(filePath);
         // const text = result.text;
 
         const { text } = await extractTextFromPDF(filePath);
 
-        // Create chunks
-
         const chunks = chunkText(text, 500, 50);
-
-        // update document
 
         await Document.findByIdAndUpdate(documentId, {
             extractedText: text,
@@ -101,8 +126,55 @@ const processPDF = async (documentId, filePath) => {
         });
 
         console.log(`Document ${documentId} processed successfully`);
+
     } catch (error) {
-        console.error(`Error processing document ${documentId}:`, error);
+
+        console.error(
+            `Error processing document ${documentId}:`,
+            error
+        );
+
+        await Document.findByIdAndUpdate(documentId, {
+            status: 'failed',
+        });
+    }
+};
+*/
+
+
+// ================================================================
+// NEW DOCUMENT PROCESSING FUNCTION
+// Supports both PDF and DOCX
+// ================================================================
+
+const processDocument = async (documentId, filePath) => {
+    try {
+
+        // Automatically chooses the correct parser:
+        // PDF  → pdf-parse
+        // DOCX → mammoth
+        const { text } = await extractTextFromDocument(filePath);
+
+        // Create chunks
+        const chunks = chunkText(text, 500, 50);
+
+        // Update document
+        await Document.findByIdAndUpdate(documentId, {
+            extractedText: text,
+            chunks: chunks,
+            status: 'ready'
+        });
+
+        console.log(
+            `Document ${documentId} processed successfully`
+        );
+
+    } catch (error) {
+
+        console.error(
+            `Error processing document ${documentId}:`,
+            error
+        );
 
         await Document.findByIdAndUpdate(documentId, {
             status: 'failed',
@@ -110,12 +182,14 @@ const processPDF = async (documentId, filePath) => {
     }
 };
 
-// @desc Get all user documents 
+
+// @desc Get all user documents
 // @route GET /api/documents
 // @access Private
 
 export const getDocuments = async (req, res, next) => {
     try {
+
         const documents = await Document.aggregate([
             {
                 $match: {
@@ -165,11 +239,11 @@ export const getDocuments = async (req, res, next) => {
             count: documents.length,
             data: documents
         });
+
     } catch (error) {
 
         next(error);
     }
-
 };
 
 
@@ -179,6 +253,7 @@ export const getDocuments = async (req, res, next) => {
 
 export const getDocument = async (req, res, next) => {
     try {
+
         const document = await Document.findOne({
             _id: req.params.id,
             userId: req.user._id
@@ -192,16 +267,25 @@ export const getDocument = async (req, res, next) => {
             });
         }
 
-        //Get counts of associated flashcards and quizzes
-        const flashcardCount = await Flashcard.countDocuments({ documentId: document._id, userId: req.user._id });
-        const quizCount = await Quiz.countDocuments({ documentId: document._id, userId: req.user._id });
+        // Get counts of associated flashcards and quizzes
+        const flashcardCount = await Flashcard.countDocuments({
+            documentId: document._id,
+            userId: req.user._id
+        });
+
+        const quizCount = await Quiz.countDocuments({
+            documentId: document._id,
+            userId: req.user._id
+        });
 
         // Update last accessed
         document.lastAccessed = Date.now();
+
         await document.save();
 
         // Combine document data with counts
         const documentData = document.toObject();
+
         documentData.flashcardCount = flashcardCount;
         documentData.quizCount = quizCount;
 
@@ -209,11 +293,13 @@ export const getDocument = async (req, res, next) => {
             success: true,
             data: documentData
         });
+
     } catch (error) {
+
         next(error);
     }
-
 };
+
 
 // @desc Delete document
 // @route DELETE /api/documents/:id
@@ -221,6 +307,7 @@ export const getDocument = async (req, res, next) => {
 
 export const deleteDocument = async (req, res, next) => {
     try {
+
         const document = await Document.findOne({
             _id: req.params.id,
             userId: req.user._id
@@ -234,17 +321,32 @@ export const deleteDocument = async (req, res, next) => {
             });
         }
 
-        // Delete file from filesystem - extract local path from the URL
+        // Delete file from filesystem
+        // Extract local path from the URL
+
         const fileURL = document.filePath;
-        const uploadsIndex = fileURL.indexOf('/uploads/documents/');
+
+        const uploadsIndex =
+            fileURL.indexOf('/uploads/documents/');
+
         if (uploadsIndex !== -1) {
-            const filename = fileURL.substring(uploadsIndex + '/uploads/documents/'.length);
-            const localPath = `uploads/documents/${filename}`;
-            await fs.unlink(localPath).catch(() => { });
+
+            const filename =
+                fileURL.substring(
+                    uploadsIndex + '/uploads/documents/'.length
+                );
+
+            const localPath =
+                `uploads/documents/${filename}`;
+
+            await fs.unlink(localPath).catch(() => {});
         }
 
         // Delete document from database
-        await Document.deleteOne({ _id: document._id });
+
+        await Document.deleteOne({
+            _id: document._id
+        });
 
         res.status(200).json({
             success: true,
@@ -255,5 +357,4 @@ export const deleteDocument = async (req, res, next) => {
 
         next(error);
     }
-
 };
