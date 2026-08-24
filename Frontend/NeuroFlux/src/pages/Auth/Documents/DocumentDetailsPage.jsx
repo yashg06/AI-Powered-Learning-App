@@ -1,13 +1,13 @@
 import React, { useState, useEffect } from 'react'
 import { useParams, useNavigate, Link } from 'react-router-dom'
-import { 
-  ArrowLeft, 
-  FileText, 
-  Download, 
-  BookOpen, 
-  BrainCircuit, 
-  Check, 
-  Clock, 
+import {
+  ArrowLeft,
+  FileText,
+  Download,
+  BookOpen,
+  BrainCircuit,
+  Check,
+  Clock,
   Loader2,
   File,
   Play,
@@ -54,7 +54,7 @@ const DocumentDetailsPage = () => {
     setGeneratingFlashcards(true)
     try {
       const response = await aiService.generateFlashcards(id)
-  toast.success('Flashcards generated successfully!')
+      toast.success('Flashcards generated successfully!')
       navigate(`/documents/${id}/flashcards`)
     } catch (error) {
       toast.error(error.response?.data?.error || 'Failed to generate flashcards')
@@ -68,7 +68,12 @@ const DocumentDetailsPage = () => {
     try {
       const response = await aiService.generateQuiz(id)
       toast.success('Quiz generated successfully!')
-      navigate(`/quizzes/${response.quizId}`)
+
+      // OLD CODE — kept for reference
+      // navigate(`/quizzes/${response.quizId}`)
+
+      // NEW CODE — quiz is returned inside response.data
+      navigate(`/quizzes/${response.data._id}`)
     } catch (error) {
       toast.error(error.response?.data?.error || 'Failed to generate quiz')
     } finally {
@@ -139,25 +144,25 @@ const DocumentDetailsPage = () => {
     <div className="min-h-screen">
       {/* Background pattern */}
       <div className="absolute inset-0 bg-[radial-gradient(#1e293b_1px,transparent_1px)] bg-size-[16px_16px] opacity-30 pointer-events-none" />
-      
+
       <div className="relative max-w-5xl mx-auto">
         {/* Header */}
         <div className="mb-8">
-          <button 
+          <button
             onClick={() => navigate('/documents')}
             className="inline-flex items-center gap-2 text-dark-400 hover:text-dark-100 mb-4 transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />
             Back to Documents
           </button>
-          
+
           <div className="glass-card p-6">
             <div className="flex flex-col md:flex-row md:items-start gap-6">
               {/* Document Icon */}
               <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-blue-400 to-blue-600 flex items-center justify-center shadow-lg shadow-blue-500/20 shrink-0">
                 <FileText className="w-8 h-8 text-white" strokeWidth={2} />
               </div>
-              
+
               {/* Document Info */}
               <div className="flex-1 min-w-0">
                 <h1 className="text-2xl font-bold text-dark-100 mb-2">
@@ -184,10 +189,10 @@ const DocumentDetailsPage = () => {
                   )}
                 </div>
               </div>
-              
+
               {/* Actions */}
               <div className="flex flex-col sm:flex-row gap-3 shrink-0">
-{document.filePath && (
+                {document.filePath && (
                   <a
                     href={document.filePath}
                     target="_blank"
@@ -209,7 +214,7 @@ const DocumentDetailsPage = () => {
             <Sparkles className="w-5 h-5 text-emerald-400" />
             AI Learning Tools
           </h2>
-  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-6">
             {/* Generate Flashcards */}
             <div className="glass-card p-6 hover:shadow-xl hover:border-dark-600 transition-all duration-300 group h-52">
               <div className="flex items-start gap-3">
@@ -221,7 +226,7 @@ const DocumentDetailsPage = () => {
                   <p className="text-sm text-dark-400 line-clamp-2 mb-3 leading-relaxed">
                     Create AI-powered flashcards from this document for effective learning.
                   </p>
-                  <Button 
+                  <Button
                     size="sm"
                     onClick={handleGenerateFlashcards}
                     disabled={generatingFlashcards}
@@ -254,7 +259,7 @@ const DocumentDetailsPage = () => {
                   <p className="text-sm text-dark-400 line-clamp-2 mb-3 leading-relaxed">
                     Create an interactive quiz to test your understanding of the material.
                   </p>
-                  <Button 
+                  <Button
                     size="sm"
                     onClick={handleGenerateQuiz}
                     disabled={generatingQuiz}
@@ -287,7 +292,7 @@ const DocumentDetailsPage = () => {
                   <p className="text-sm text-dark-400 line-clamp-2 mb-3 leading-relaxed">
                     Get AI-powered summary of key points from this document.
                   </p>
-                  <Button 
+                  <Button
                     size="sm"
                     onClick={handleGenerateSummary}
                     disabled={generatingSummary}
@@ -330,7 +335,7 @@ const DocumentDetailsPage = () => {
                   <p className="text-sm text-dark-400 line-clamp-2 mb-3 leading-relaxed">
                     Ask AI questions about this document content.
                   </p>
-                  <Button 
+                  <Button
                     size="sm"
                     onClick={handleChat}
                     className="w-full"

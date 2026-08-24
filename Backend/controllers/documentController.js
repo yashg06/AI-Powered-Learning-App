@@ -1,7 +1,7 @@
 import Document from '../models/Document.js'
 import Flashcard from '../models/Flashcard.js'
 import Quiz from '../models/Quiz.js'
-import {extractTextFromPDF} from '../utils/pdfParser.js'
+import { extractTextFromPDF } from '../utils/pdfParser.js'
 import { chunkText } from '../utils/textChunker.js'
 import fs from 'fs/promises'
 import mongoose from 'mongoose'
@@ -10,38 +10,43 @@ import mongoose from 'mongoose'
 // @route POST /api/documents/upload
 // @access Private
 
-export const uploadDocument = async(req, res, next) =>{
-    try{
-        if(!req.file){
+export const uploadDocument = async (req, res, next) => {
+    try {
+        if (!req.file) {
             return res.status(400).json({
-                success : false,
-                error : 'Please upload a PDF file',
-                statusCode : 400,
+                success: false,
+                error: 'Please upload a PDF file',
+                statusCode: 400,
             });
         }
 
-        const {title} = req.body;
+        const { title } = req.body;
 
-        if(!title){
+        if (!title) {
             // Delete uploaded file if no title provided
             await fs.unlink(req.file.path);
             return res.status(400).json({
-                success : false,
-                error : 'Please provide a title for the document',
-                statusCode : 400,
+                success: false,
+                error: 'Please provide a title for the document',
+                statusCode: 400,
             });
 
         }
 
         // Construct the URL for the uploaded file
 
-        const baseURL = `http://localhost:${process.env.PORT || 8000}`;
+        // OLD FILE URL CONFIGURATION — kept for reference
+        // const baseURL = `http://localhost:${process.env.PORT || 8000}`;
+        // const fileURL = `${baseURL}/uploads/documents/${req.file.filename}`;
+
+        // NEW FILE URL CONFIGURATION
+        const baseURL = process.env.BACKEND_URL || `http://localhost:${process.env.PORT || 8000}`;
         const fileURL = `${baseURL}/uploads/documents/${req.file.filename}`;
 
         // Create document record 
 
         const document = await Document.create({
-            userId:req.user._id,
+            userId: req.user._id,
             title,
             fileName: req.file.originalname,
             filePath: fileURL, // Store the URL instead of the local path
@@ -51,23 +56,23 @@ export const uploadDocument = async(req, res, next) =>{
         });
 
         // Process PDF in background (in production , use a queue like bull)
-        processPDF(document._id,req.file.path).catch(err=>{
+        processPDF(document._id, req.file.path).catch(err => {
             console.error('Error processing PDF:', err);
 
         });
 
         res.status(201).json({
-            success : true,
-            data : document,
-            message : 'Document uploaded successfully , Processing in progress'
+            success: true,
+            data: document,
+            message: 'Document uploaded successfully , Processing in progress'
         });
 
 
-    } catch(error){
+    } catch (error) {
         // clean up file on error 
 
-        if(req.file){
-            await fs.unlink(req.file.path).catch(()=>{});
+        if (req.file) {
+            await fs.unlink(req.file.path).catch(() => { });
 
         }
         next(error);
@@ -76,7 +81,7 @@ export const uploadDocument = async(req, res, next) =>{
 
 // Helper function to process PDF
 
-const processPDF = async(documentId,filePath) =>{
+const processPDF = async (documentId, filePath) => {
     try {
         // const result = await extractTextFromPDF(filePath);
         // const text = result.text;
@@ -85,21 +90,21 @@ const processPDF = async(documentId,filePath) =>{
 
         // Create chunks
 
-        const chunks = chunkText(text,500,50);
+        const chunks = chunkText(text, 500, 50);
 
         // update document
 
-        await Document.findByIdAndUpdate(documentId,{
+        await Document.findByIdAndUpdate(documentId, {
             extractedText: text,
-            chunks : chunks,
+            chunks: chunks,
             status: 'ready'
         });
 
         console.log(`Document ${documentId} processed successfully`);
-    } catch(error){
+    } catch (error) {
         console.error(`Error processing document ${documentId}:`, error);
 
-        await Document.findByIdAndUpdate(documentId,{
+        await Document.findByIdAndUpdate(documentId, {
             status: 'failed',
         });
     }
@@ -109,13 +114,13 @@ const processPDF = async(documentId,filePath) =>{
 // @route GET /api/documents
 // @access Private
 
-export const getDocuments = async(req, res, next) =>{
-    try{
-    const documents = await Document.aggregate([
+export const getDocuments = async (req, res, next) => {
+    try {
+        const documents = await Document.aggregate([
             {
-                $match: { 
+                $match: {
                     userId: new mongoose.Types.ObjectId(req.user._id),
-                    status: 'ready' 
+                    status: 'ready'
                 }
             },
             {
@@ -160,8 +165,8 @@ export const getDocuments = async(req, res, next) =>{
             count: documents.length,
             data: documents
         });
-    } catch(error){
-         
+    } catch (error) {
+
         next(error);
     }
 
@@ -172,14 +177,14 @@ export const getDocuments = async(req, res, next) =>{
 // @route GET /api/documents/:id
 // @access Private
 
-export const getDocument = async(req, res, next) =>{
-    try{
+export const getDocument = async (req, res, next) => {
+    try {
         const document = await Document.findOne({
             _id: req.params.id,
             userId: req.user._id
         });
 
-        if(!document) {
+        if (!document) {
             return res.status(404).json({
                 success: false,
                 error: 'Document not found',
@@ -204,7 +209,7 @@ export const getDocument = async(req, res, next) =>{
             success: true,
             data: documentData
         });
-    } catch(error){
+    } catch (error) {
         next(error);
     }
 
@@ -214,18 +219,18 @@ export const getDocument = async(req, res, next) =>{
 // @route DELETE /api/documents/:id
 // @access Private
 
-export const deleteDocument = async(req, res, next) =>{
-    try{
+export const deleteDocument = async (req, res, next) => {
+    try {
         const document = await Document.findOne({
-            _id : req.params.id,
-            userId : req.user._id
+            _id: req.params.id,
+            userId: req.user._id
         });
 
-        if(!document){
+        if (!document) {
             return res.status(404).json({
-                success : false,
-                error : "Document not found",
-                statusCode : 404
+                success: false,
+                error: "Document not found",
+                statusCode: 404
             });
         }
 
@@ -235,19 +240,19 @@ export const deleteDocument = async(req, res, next) =>{
         if (uploadsIndex !== -1) {
             const filename = fileURL.substring(uploadsIndex + '/uploads/documents/'.length);
             const localPath = `uploads/documents/${filename}`;
-            await fs.unlink(localPath).catch(()=>{});
+            await fs.unlink(localPath).catch(() => { });
         }
 
         // Delete document from database
         await Document.deleteOne({ _id: document._id });
 
         res.status(200).json({
-            success : true,
-            message : "Document deleted successfully"
+            success: true,
+            message: "Document deleted successfully"
         });
 
-    } catch(error){
-         
+    } catch (error) {
+
         next(error);
     }
 
