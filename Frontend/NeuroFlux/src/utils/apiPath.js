@@ -1,4 +1,8 @@
-export const BASE_URL = "https://neuroflux-hkqk.onrender.com";
+// OLD BACKEND URL — kept for reference
+// export const BASE_URL = "https://neuroflux-hkqk.onrender.com";
+
+// NEW BACKEND URL — Render
+export const BASE_URL = "https://ai-powered-learning-app-1.onrender.com";
 
 export const API_PATHS = {
     AUTH: {

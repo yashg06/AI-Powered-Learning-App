@@ -27,13 +27,24 @@ const app = express();
 // Connect to MongoDB
 connectDB();
 
-//Middleware to handle CORS
+// Middleware to handle CORS
+
+// OLD CORS CONFIGURATION — kept for reference
+// app.use(
+//     cors({
+//         origin: "*",
+//         methods: ["GET", "POST", "PUT", "DELETE"],
+//         allowedHeaders: ["content-Type", "Authorization"],
+//         credentials: true,
+//     })
+// );
+
+// NEW CORS CONFIGURATION
 app.use(
     cors({
-        origin: "*",
+        origin: "https://neuroflux-six.vercel.app",
         methods: ["GET", "POST", "PUT", "DELETE"],
-        allowedHeaders: ["content-Type", "Authorization"],
-        credentials: true,
+        allowedHeaders: ["Content-Type", "Authorization"],
     })
 );
 
@@ -74,10 +85,18 @@ import { Server } from 'socket.io';
 const httpServer = createServer(app);
 
 const io = new Server(httpServer, {
+
+    // OLD SOCKET.IO CORS CONFIGURATION — kept for reference
+    // cors: {
+    //     origin: "*",
+    //     methods: ["GET", "POST"],
+    //     credentials: true
+    // }
+
+    // NEW SOCKET.IO CORS CONFIGURATION
     cors: {
-        origin: "*",
-        methods: ["GET", "POST"],
-        credentials: true
+        origin: "https://neuroflux-six.vercel.app",
+        methods: ["GET", "POST"]
     }
 });
 
