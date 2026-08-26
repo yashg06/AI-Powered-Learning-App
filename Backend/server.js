@@ -39,10 +39,15 @@ connectDB();
 //     })
 // );
 
-// NEW CORS CONFIGURATION
+// CORS CONFIGURATION
+const allowedOrigins =
+    process.env.NODE_ENV === 'production'
+        ? ["https://neuroflux-six.vercel.app"]
+        : ["http://localhost:5173", "http://localhost:3000"];
+
 app.use(
     cors({
-        origin: "https://neuroflux-six.vercel.app",
+        origin: allowedOrigins,
         methods: ["GET", "POST", "PUT", "DELETE"],
         allowedHeaders: ["Content-Type", "Authorization"],
     })
@@ -93,9 +98,9 @@ const io = new Server(httpServer, {
     //     credentials: true
     // }
 
-    // NEW SOCKET.IO CORS CONFIGURATION
+    // SOCKET.IO CORS CONFIGURATION
     cors: {
-        origin: "https://neuroflux-six.vercel.app",
+        origin: allowedOrigins,
         methods: ["GET", "POST"]
     }
 });
